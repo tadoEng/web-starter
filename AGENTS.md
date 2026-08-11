@@ -25,6 +25,28 @@ Vercel (static SPA)  ──HTTPS/JSON, generated client──▶  Cloud Run (Fas
                                     Auth: Firebase (identity) → verified by FastAPI
 ```
 
+## Repository layout
+
+```
+backend/app/api/         thin routes: parse, authorize, delegate, return
+backend/app/services/    business logic — the testable seam
+backend/app/schemas/     Pydantic; the API contract authority
+backend/app/models/      SQLAlchemy (Postgres profile only)
+backend/app/auth/        token verification, require_user / require_role
+backend/app/errors.py    the error envelope
+backend/tests/           incl. conftest.py — the four-role clients
+frontend/src/api/        query hooks over the generated client
+frontend/src/routes/     screens
+frontend/src/components/ composed UI; ui/ holds unmodified primitives
+frontend/src/generated/  the API client — COMMITTED, never hand-edited
+frontend/src/lib/design/ tokens.css — the eight design decisions
+frontend/e2e/            Playwright: CORS + 375px gates
+scripts/                 verify.sh, generate-api-client, check_guardrails.py, seed-demo-data
+profiles/sheets/         copied in only on the Sheets persistence profile
+.claude/skills/          the procedures Claude follows
+docs/                    the decisions the rules refer to
+```
+
 ## Where code belongs
 
 | Concern | Home |
@@ -108,24 +130,6 @@ permission file catches the obvious cases mechanically; this rule covers the res
 
 Inside all three boundaries, implement freely without asking.
 
-## Documents
-
-`AGENTS.md` is the rules. These are the decisions those rules refer to — read the relevant one
-before inventing an answer it already contains.
-
-| Document | Read it when |
-|---|---|
-| `docs/PRODUCT.md` | Deciding scope: who the user is, the primary transaction, what is out |
-| `docs/ARCHITECTURE.md` | Why the repo is shaped this way, and the error-envelope contract |
-| `docs/SECURITY.md` | Trust boundaries, input limits, rate limits, the existence-leak policy |
-| `docs/PERSISTENCE.md` | Which store this repo uses and what that costs you |
-| `docs/DEPLOYMENT.md` | Env var **names**, origins, CORS policy, GCS IAM, smoke test |
-| `docs/OPERATIONS.md` | Migrations, destructive-change log, rollback, backups, incidents |
-| `docs/DECISIONS.md` | Append-only ADR log — every stop-condition outcome lands here |
-
-If you find yourself choosing a value these documents already fix — an upload cap, a page size,
-a 403-vs-404 policy — you are inventing a second source of truth. Read, then follow.
-
 ## Commands
 
 ```bash
@@ -156,3 +160,33 @@ macOS, Linux and Windows; `scripts/verify.sh` is the implementation behind it.
 | `frontend-craft` | Visual quality — build / refactor / audit. Render before judging. |
 | `review` | Pre-PR verification and boundary checks. |
 | `deploy` | Preflight → migrations → deploy → smoke test → rollback. |
+
+## Commits and pull requests
+
+- One logical change per commit. Subject in the imperative, under ~72 chars.
+- The body says **why**, not what — the diff already says what. If a change fixes something
+  subtle, name the failure it prevents.
+- Do not mix a toolchain or dependency bump into a feature commit. A green build must mean
+  the feature is green, not that the bump happened to pass.
+- `just verify` green before opening a PR, and say so with the real output.
+- UI changes ship with a desktop **and** a 375px screenshot.
+- Say explicitly what you did **not** cover. A PR that hides its gaps costs more than one that
+  names them.
+
+## Reference material
+
+`AGENTS.md` is the rules. These are the decisions those rules refer to — read the relevant one
+before inventing an answer it already contains.
+
+| Document | Read it when |
+|---|---|
+| `docs/PRODUCT.md` | Deciding scope: who the user is, the primary transaction, what is out |
+| `docs/ARCHITECTURE.md` | Why the repo is shaped this way, and the error-envelope contract |
+| `docs/SECURITY.md` | Trust boundaries, input limits, rate limits, the existence-leak policy |
+| `docs/PERSISTENCE.md` | Which store this repo uses and what that costs you |
+| `docs/DEPLOYMENT.md` | Env var **names**, origins, CORS policy, GCS IAM, smoke test |
+| `docs/OPERATIONS.md` | Migrations, destructive-change log, rollback, backups, incidents |
+| `docs/DECISIONS.md` | Append-only ADR log — every stop-condition outcome lands here |
+
+If you find yourself choosing a value these documents already fix — an upload cap, a page size,
+a 403-vs-404 policy — you are inventing a second source of truth. Read, then follow.
