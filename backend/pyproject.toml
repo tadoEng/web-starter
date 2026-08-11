@@ -26,6 +26,14 @@ dev = [
     "ty>=0.0.1a1",      # Rust: type check (replaces mypy) — see [tool.ty] note below
 ]
 
+# Only on the Google Sheets persistence profile: `uv sync --extra sheets`.
+# Leave it uninstalled on the Postgres profile — see references/persistence.md.
+[project.optional-dependencies]
+sheets = [
+    "gspread>=6.1",
+    "google-auth>=2.35",
+]
+
 [build-system]
 requires = ["setuptools>=75"]
 build-backend = "setuptools.build_meta"

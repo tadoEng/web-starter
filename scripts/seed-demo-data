@@ -1,43 +1,60 @@
 #!/usr/bin/env bash
 # scripts/seed-demo-data
 #
-# Deterministic demo data. An empty database renders an empty UI, and an empty UI proves
-# nothing about how a design handles real content — long titles, null optionals, status
-# variety, enough rows to paginate.
+# Deterministic demo data. An empty store renders an empty UI, and an empty UI proves nothing
+# about how a design handles real content — long titles, null optionals, status variety,
+# enough rows to paginate.
 #
 # SAFETY DESIGN — read before changing:
 # An earlier version guarded on ENVIRONMENT != production. That checks a *label*, not the
-# *resource*. `ENVIRONMENT` unset defaults to local while DATABASE_URL still points at
+# *resource*. ENVIRONMENT unset defaults to local while DATABASE_URL still points at
 # production, and the seeder happily writes there. Same lesson as .claude/PERMISSIONS.md:
 # don't add a cleverer string check — make the dangerous resource unavailable.
 #
-# So this requires DEMO_DATABASE_URL and passes it explicitly. It never falls back to
-# DATABASE_URL. Production runtimes do not define DEMO_DATABASE_URL, so the seeder fails
-# closed there instead of relying on anyone declaring the environment correctly.
+# So this requires an EXPLICIT demo target and passes it through. It never falls back to the
+# production DATABASE_URL or SHEET_ID. Production runtimes define neither DEMO_ variable, so
+# the seeder fails closed there instead of relying on anyone declaring the environment right.
+#
+# Works on both persistence profiles (references/persistence.md):
+#   Postgres → DEMO_DATABASE_URL
+#   Sheets   → DEMO_SHEET_ID
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-if [ -z "${DEMO_DATABASE_URL:-}" ]; then
+DB="${DEMO_DATABASE_URL:-}"
+SHEET="${DEMO_SHEET_ID:-}"
+
+if [ -n "$DB" ] && [ -n "$SHEET" ]; then
+  echo "refusing to seed: both DEMO_DATABASE_URL and DEMO_SHEET_ID are set." >&2
+  echo "A repo uses one store, chosen at scaffold time. Unset the one you don't use." >&2
+  exit 1
+fi
+
+if [ -z "$DB" ] && [ -z "$SHEET" ]; then
   cat >&2 <<'EOF'
-refusing to seed: DEMO_DATABASE_URL is not set.
+refusing to seed: no demo target set.
 
-This is deliberate. The seeder writes only to a database you name explicitly for demo data —
-a Neon dev branch or your local Postgres. It will not fall back to DATABASE_URL, because that
-is how demo rows end up in production.
+This is deliberate. The seeder writes only to a store you name explicitly — a Neon dev branch,
+a local Postgres, or a scratch spreadsheet. It will not fall back to DATABASE_URL or SHEET_ID,
+because that is how demo rows end up in production.
 
-  export DEMO_DATABASE_URL=postgresql://…   # a dev branch, never production
+  export DEMO_DATABASE_URL=postgresql://…   # Postgres profile — a dev branch, never production
+  export DEMO_SHEET_ID=1AbC…                # Sheets profile — a scratch sheet, never the real one
 EOF
   exit 1
 fi
 
-case "${DEMO_DATABASE_URL}" in
-  *"${PRODUCTION_DB_HOST:-__never_matches__}"*)
-    echo "refusing to seed: DEMO_DATABASE_URL points at the production host" >&2
-    exit 1
-    ;;
-esac
+TARGET="${DB:-$SHEET}"
 
-( cd backend && python -m app.seed --database-url "$DEMO_DATABASE_URL" )
+case "$TARGET" in
+  *"${PRODUCTION_DB_HOST:-__never_matches__}"*)
+    echo "refusing to seed: demo target points at the production host" >&2; exit 1 ;;
+esac
+if [ -n "${PRODUCTION_SHEET_ID:-}" ] && [ "$TARGET" = "$PRODUCTION_SHEET_ID" ]; then
+  echo "refusing to seed: demo target IS the production sheet" >&2; exit 1
+fi
+
+( cd backend && uv run python -m app.seed --target "$TARGET" )
 
 cat <<'EOF'
 Seeded. The dataset deliberately includes the cases that break layouts:

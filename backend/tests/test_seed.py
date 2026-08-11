@@ -16,10 +16,10 @@ import pytest
 
 from app import seed as seed_mod
 
-DEMO_URL = os.getenv("DEMO_DATABASE_URL")
+DEMO_URL = os.getenv("DEMO_DATABASE_URL") or os.getenv("DEMO_SHEET_ID")
 
 pytestmark = pytest.mark.skipif(
-    not DEMO_URL, reason="DEMO_DATABASE_URL not set — no demo database to verify against"
+    not DEMO_URL, reason="no DEMO_DATABASE_URL / DEMO_SHEET_ID — no demo store to verify against"
 )
 
 

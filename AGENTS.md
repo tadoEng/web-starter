@@ -46,8 +46,12 @@ Vercel (static SPA)  ──HTTPS/JSON, generated client──▶  Cloud Run (Fas
 2. **Authentication ≠ authorization.** Firebase says who; FastAPI decides what they may do.
    Every protected mutation ships with authorization tests for: no token (401), wrong role
    (403), wrong owner (403/404), correct (2xx).
-3. **Schema changes go through Alembic.** Never alter a database by hand. Destructive
-   migrations need a rollback note in `docs/OPERATIONS.md`.
+3. **Schema changes follow this repo's persistence profile** (see `docs/DECISIONS.md`).
+   *Postgres:* Alembic only — never alter a database by hand; destructive migrations need a
+   rollback note in `docs/OPERATIONS.md`. *Google Sheets:* add the column and update the
+   header resolver; still record renames in `docs/OPERATIONS.md`, because a renamed column is
+   a breaking change even without a migration. Either way, only `app/services/` knows which
+   store is in use.
 4. **Errors follow the contract** in `docs/ARCHITECTURE.md`: machine-readable code + safe user
    message. Never leak an exception string to a user.
 5. **Bound hostile input**: request size, upload size and type, pagination caps, CORS
@@ -83,6 +87,10 @@ anything that deletes or irreversibly transforms user data without explicit huma
 
 Reversible, additive work — add a column, create a table, ordinary forward migration — proceeds
 without asking.
+
+On the **Google Sheets** profile there is one extra: if an operation genuinely requires two
+writes to both land or neither, Sheets cannot provide it. Do not simulate a transaction in
+application code — propose moving to Postgres.
 
 **3. Real external side effect.** Implement freely; do not *execute* against the real world
 without approval:

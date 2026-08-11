@@ -8,6 +8,17 @@ description: >
 
 # Database migration
 
+## First: which persistence profile is this repo on?
+
+Check `docs/DECISIONS.md`. If it says **Google Sheets**, this skill does not apply — there is
+no Alembic and no `app/models/`. A schema change is: add the column to the sheet, update the
+header resolver in `app/store/sheets.py`, update the Pydantic schema, regenerate the client.
+Record any **rename** in `docs/OPERATIONS.md` — it is a breaking change even without a
+migration, and the header resolver is what makes it survivable. Then stop; the rest of this
+file is Postgres-only.
+
+## Postgres
+
 **Alembic is the only path.** Never run DDL against a database by hand, and never against
 production regardless of who asks.
 

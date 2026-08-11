@@ -81,7 +81,7 @@ DEMO_PROJECTS += [
 ]
 
 
-def upsert_all(database_url: str) -> int:
+def upsert_all(target: str) -> int:
     """Write the demo rows. Returns the number of rows written.
 
     THIS IS THE ADAPTER YOU MUST IMPLEMENT. It is deliberately not a stub that prints and
@@ -89,8 +89,10 @@ def upsert_all(database_url: str) -> int:
     "Seeded." while writing nothing. A seeder that observes its own intention rather than the
     database is the same defect class this package exists to catch.
 
-    Implement against `database_url` directly. Do NOT import the app's shared session: it is
-    wired to DATABASE_URL, which is the production-safety property the caller just enforced.
+    `target` is a database URL on the Postgres profile, or a spreadsheet id on the Sheets
+    profile — scripts/seed-demo-data supplies whichever this repo uses. Implement against it
+    DIRECTLY. Do NOT import the app's shared session or SHEET_ID: those point at production,
+    which is the safety property the caller just enforced.
 
         from sqlalchemy import create_engine, delete, select
         from sqlalchemy.orm import Session
@@ -113,17 +115,17 @@ def upsert_all(database_url: str) -> int:
     )
 
 
-def seed(database_url: str) -> int:
+def seed(target: str) -> int:
     """Seed the database named explicitly by the caller, and verify rows landed.
 
-    The URL is a required ARGUMENT, never read from the ambient DATABASE_URL. That is the
-    safety property: this module cannot write to production unless someone deliberately hands
-    it a production URL, and scripts/seed-demo-data refuses to source one.
+    The target is a required ARGUMENT, never read from the ambient DATABASE_URL or SHEET_ID.
+    That is the safety property: this module cannot write to production unless someone
+    deliberately hands it a production target, and scripts/seed-demo-data refuses to source one.
     """
-    if not database_url:
-        raise SystemExit("refusing to seed: no database URL supplied")
+    if not target:
+        raise SystemExit("refusing to seed: no target supplied")
 
-    written = upsert_all(database_url)
+    written = upsert_all(target)
 
     # Observe the resource, not the intention. Reporting success without counting rows is how
     # an inert seeder survives.
@@ -133,17 +135,17 @@ def seed(database_url: str) -> int:
 
     # ASCII only in program output: a non-UTF-8 console (Windows cp1252) raises
     # UnicodeEncodeError and the script would die on its success path.
-    target = database_url.split("@")[-1][:40]  # never print credentials
-    print(f"seeded {written} rows ({len(DEMO_USERS)} users) -> {target}")
+    label = target.split("@")[-1][:40]  # never print credentials
+    print(f"seeded {written} rows ({len(DEMO_USERS)} users) -> {label}")
     return written
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Seed deterministic demo data.")
     parser.add_argument(
-        "--database-url", required=True, help="Demo/dev database. Never production."
+        "--target", required=True, help="Demo database URL or sheet id. Never production."
     )
     try:
-        seed(parser.parse_args().database_url)
+        seed(parser.parse_args().target)
     except NotImplementedError as exc:
         raise SystemExit(f"error: {exc}") from exc
