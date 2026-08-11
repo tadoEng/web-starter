@@ -43,7 +43,9 @@ trap 'rm -f "$SPEC"' EXIT
 
 # Export the schema by importing the app rather than starting a server: this has to run in CI
 # and in verify.sh, where nothing is listening on :8000.
-( cd backend && python -c "
+# `uv run`, not bare python: uv installs into backend/.venv, so a plain `python` on a CI
+# runner has no fastapi and this dies with ModuleNotFoundError.
+( cd backend && uv run python -c "
 import json, sys
 from app.main import app
 json.dump(app.openapi(), sys.stdout, sort_keys=True)
