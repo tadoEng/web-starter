@@ -46,6 +46,43 @@ asks you to approve it on first use — say yes. It is pinned to a reviewed vers
 > service loads two copies of the toolset every session and gives Claude two similar tools to
 > choose between.
 
+### Recommended, once you need them
+
+Not required to build. Each one earns its place against a mechanism this repo already has —
+add them when the matching need is real, not preemptively.
+
+| Plugin | Why it fits this architecture |
+|---|---|
+| **Playwright** | The browser gates *are* Playwright. `frontend-craft` says render before judging, and the CORS + 375px checks are a required rung — this lets Claude drive them directly instead of only through `just browser`. |
+| **Context7** | Live documentation lookup. Building this starter, stale knowledge caused four real failures: a wrong `@hey-api/openapi-ts` config key, a uv Docker tag that doesn't exist, `devices['iPhone 13']` silently implying WebKit, and `playwright install --dry-run` not meaning what it looks like. Every one was checkable against current docs. |
+| **Sentry** | Only once you have real users. The error envelope already emits a correlation ID for exactly this — Sentry is the other end of that thread. Skip it on day one; `docs/ARCHITECTURE.md` keeps observability deliberately minimal. |
+| **Figma** | Only if your team actually designs in Figma. `frontend-craft`'s rule is reuse → extend → invent; if a design system exists, this is where it lives. |
+
+### Do not install
+
+Restraint here is architectural, not fussiness. A tool in the session is a path the agent can
+take.
+
+- **Supabase, Railway, Netlify, Cloudflare** — these cover the same layers this stack already
+  chose. With a Supabase tool loaded, "just use Supabase auth" becomes a plausible next step
+  for an agent mid-feature, and your architecture drifts without anyone deciding to change it.
+  Adding a platform is a stop condition (`AGENTS.md`), not a convenience.
+- **Chrome DevTools** — overlaps Playwright. Two browser toolsets mainly produce wrong-tool
+  picks.
+- **Semgrep** — reasonable, but `scripts/check_guardrails.py` and ruff's security rules already
+  cover this repo's stated boundaries. Add it when you have a specific finding it would catch.
+- **Stripe** — only if you actually take payments. Internal tools usually don't.
+
+Linear, Slack and similar are fine — they're workflow tools, unrelated to this architecture, so
+they're a personal preference rather than a recommendation here.
+
+### The cost of each one
+
+Every connected plugin is code running with your credentials, another token to rotate, and one
+more similar-looking tool for Claude to choose between. Claude Code defers tool schemas now, so
+this is not mainly about context — it is about attack surface and wrong-tool picks. Connect
+what you use; disconnect what you stopped using.
+
 ---
 
 ## 2. Accounts
