@@ -16,4 +16,4 @@ What you get: `app/store/sheets.py` — one authenticated client with retry/back
 column `G`. Only `app/services/` should import it.
 
 On this profile there is no Alembic, no `app/models/`, and **no transactions**. Read
-`references/persistence.md` before building anything where two writes must both land.
+`docs/PERSISTENCE.md` before building anything where two writes must both land.

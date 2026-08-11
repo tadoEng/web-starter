@@ -3,7 +3,7 @@
 # Everything must be green before opening a PR.
 # Cheap-to-expensive; stops at the first failure.
 #
-# Rust toolchain throughout: uv, ruff, ty, oxlint, ripgrep. See references/toolchain.md for
+# Rust toolchain throughout: uv, ruff, ty, oxlint, ripgrep. See docs/ARCHITECTURE.md for
 # what each replaced and — importantly — which guardrail moved where when it did.
 #
 # Cross-platform entry point: `just verify` (see justfile).

@@ -27,7 +27,7 @@ dev = [
 ]
 
 # Only on the Google Sheets persistence profile: `uv sync --extra sheets`.
-# Leave it uninstalled on the Postgres profile — see references/persistence.md.
+# Leave it uninstalled on the Postgres profile — see docs/PERSISTENCE.md.
 [project.optional-dependencies]
 sheets = [
     "gspread>=6.1",

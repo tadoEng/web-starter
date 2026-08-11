@@ -15,7 +15,7 @@
 # production DATABASE_URL or SHEET_ID. Production runtimes define neither DEMO_ variable, so
 # the seeder fails closed there instead of relying on anyone declaring the environment right.
 #
-# Works on both persistence profiles (references/persistence.md):
+# Works on both persistence profiles (docs/PERSISTENCE.md):
 #   Postgres → DEMO_DATABASE_URL
 #   Sheets   → DEMO_SHEET_ID
 set -euo pipefail

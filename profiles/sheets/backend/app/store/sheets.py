@@ -1,4 +1,4 @@
-"""Google Sheets access layer — the alternative to Postgres. See references/persistence.md.
+"""Google Sheets access layer — the alternative to Postgres. See docs/PERSISTENCE.md.
 
 Ships the two pieces that are genuinely fiddly and get reinvented badly:
 
@@ -36,6 +36,15 @@ _RETRY_STATUS = {429, 500, 502, 503, 504}
 
 class SheetUnavailable(Exception):
     """The sheet could not be reached. Infrastructure, not user error — map it to 503."""
+
+
+class InvalidSheetSchema(Exception):
+    """The header row is unusable. Fail fast rather than mis-read.
+
+    Code addresses columns by name, so an empty or duplicated header silently changes what
+    every read means — `dict(zip(header, row))` collapses duplicates onto one key. A human
+    tidying the sheet must break loudly, not corrupt the data quietly.
+    """
 
 
 @lru_cache(maxsize=1)
@@ -97,6 +106,30 @@ class Table:
         self.spreadsheet_id = spreadsheet_id
         self.tab = tab
 
+    @staticmethod
+    def _check_header(header: list[str]) -> list[str]:
+        cleaned = [h.strip() for h in header]
+        named = [h for h in cleaned if h]
+        if not named:
+            raise InvalidSheetSchema("header row is empty")
+        dupes = {h for h in named if named.count(h) > 1}
+        if dupes:
+            raise InvalidSheetSchema(f"duplicate column headers: {sorted(dupes)}")
+        return cleaned
+
+    @staticmethod
+    def _encode(header: list[str], record: dict[str, Any]) -> list[str]:
+        """One encoder for every write path.
+
+        append() used to validate unknown columns while append_many() did not, so a typo like
+        {"Owmer": ...} raised on the single path and vanished silently on the batch path —
+        exactly backwards for a store humans read directly.
+        """
+        unknown = set(record) - set(header)
+        if unknown:
+            raise ValueError(f"columns not in sheet header: {sorted(unknown)}")
+        return [str(record.get(col, "")) for col in header]
+
     def _ws(self) -> gspread.Worksheet:
         sh = _with_retry(get_client().open_by_key, self.spreadsheet_id)
         return _with_retry(sh.worksheet, self.tab)
@@ -106,7 +139,7 @@ class Table:
         values: list[list[str]] = _with_retry(self._ws().get_all_values)
         if len(values) < 2:
             return []
-        header = [h.strip() for h in values[0]]
+        header = self._check_header(values[0])
         out: list[dict[str, str]] = []
         for raw in values[1:]:
             if not any(cell.strip() for cell in raw):
@@ -116,15 +149,12 @@ class Table:
         return out
 
     def header(self) -> list[str]:
-        return [h.strip() for h in _with_retry(self._ws().row_values, 1)]
+        return self._check_header(_with_retry(self._ws().row_values, 1))
 
     def append(self, record: dict[str, Any]) -> None:
         """Append one row, ordered by the CURRENT header — not by dict order."""
         header = self.header()
-        unknown = set(record) - set(header)
-        if unknown:
-            raise ValueError(f"columns not in sheet header: {sorted(unknown)}")
-        row = [str(record.get(col, "")) for col in header]
+        row = self._encode(header, record)
         _with_retry(self._ws().append_row, row, value_input_option="USER_ENTERED")
 
     def append_many(self, records: list[dict[str, Any]]) -> None:
@@ -132,7 +162,7 @@ class Table:
         if not records:
             return
         header = self.header()
-        rows = [[str(r.get(col, "")) for col in header] for r in records]
+        rows = [self._encode(header, r) for r in records]  # same validation as append()
         _with_retry(self._ws().append_rows, rows, value_input_option="USER_ENTERED")
 
     def update_by_key(self, key_column: str, key: str, changes: dict[str, Any]) -> bool:
@@ -147,7 +177,7 @@ class Table:
         values: list[list[str]] = _with_retry(ws.get_all_values)
         if len(values) < 2:
             return False
-        header = [h.strip() for h in values[0]]
+        header = self._check_header(values[0])
         if key_column not in header:
             raise ValueError(f"key column {key_column!r} not in header {header}")
         key_idx = header.index(key_column)

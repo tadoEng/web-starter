@@ -114,3 +114,47 @@ jobs:
           name: playwright-report-smoke
           path: frontend/playwright-report/
           retention-days: 7
+
+  # The Sheets persistence profile is NOT in the default tree, so the jobs above never touch
+  # it — a green `verify` proves only that the Postgres scaffold still works. That matters
+  # here specifically: shipping this code in the default tree previously broke `ty`, because
+  # gspread is not installed on the Postgres profile. Prove the profile on its own terms.
+  # No real spreadsheet required — the store tests use a fake worksheet.
+  sheets-profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.12.3"
+          enable-cache: true
+
+      - name: Overlay the Sheets profile
+        run: cp -R profiles/sheets/backend/. backend/
+
+      - name: Install with the sheets extra
+        working-directory: backend
+        run: uv sync --extra sheets
+
+      - name: Lint + format
+        working-directory: backend
+        run: uv run ruff check . && uv run ruff format --check .
+
+      - name: Typecheck
+        working-directory: backend
+        run: uv run ty check
+
+      - name: Import smoke
+        working-directory: backend
+        run: uv run python -c "from app.store.sheets import Table, InvalidSheetSchema; print('sheets store imports')"
+
+      - name: Tests
+        working-directory: backend
+        run: uv run pytest -q
