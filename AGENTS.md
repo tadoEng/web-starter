@@ -46,7 +46,8 @@ Vercel (static SPA)  ──HTTPS/JSON, generated client──▶  Cloud Run (Fas
 2. **Authentication ≠ authorization.** Firebase says who; FastAPI decides what they may do.
    Every protected mutation ships with authorization tests for: no token (401), wrong role
    (403), wrong owner (403/404), correct (2xx).
-3. **Schema changes follow this repo's persistence profile** (see `docs/DECISIONS.md`).
+3. **Schema changes follow this repo's persistence profile** (`docs/PERSISTENCE.md`; the choice
+   is recorded in `docs/DECISIONS.md`).
    *Postgres:* Alembic only — never alter a database by hand; destructive migrations need a
    rollback note in `docs/OPERATIONS.md`. *Google Sheets:* add the column and update the
    header resolver; still record renames in `docs/OPERATIONS.md`, because a renamed column is
@@ -55,7 +56,9 @@ Vercel (static SPA)  ──HTTPS/JSON, generated client──▶  Cloud Run (Fas
 4. **Errors follow the contract** in `docs/ARCHITECTURE.md`: machine-readable code + safe user
    message. Never leak an exception string to a user.
 5. **Bound hostile input**: request size, upload size and type, pagination caps, CORS
-   allowlist, bounded queries, no secrets in logs.
+   allowlist, bounded queries, no secrets in logs. **The actual values are already decided in
+   `docs/SECURITY.md`** — read them rather than inventing a limit, and update that table if a
+   new one is needed.
 6. **Every async surface owns five states**: loading, empty, error, success, disabled.
    Keyboard navigable, labelled, visible focus, 4.5:1 contrast.
 7. **Responsive is a requirement, not a finish.** Every screen must work at **375px** and at
@@ -67,7 +70,9 @@ Vercel (static SPA)  ──HTTPS/JSON, generated client──▶  Cloud Run (Fas
    pass. Visual work ships with **both** a desktop and a mobile screenshot.
 8. **Preview never points at production** data, bucket, or auth project.
 9. **`./scripts/verify.sh` must be green** before a PR, including the API-client drift check.
-10. **Env vars are declared by name** in `.env.example`. Values never enter git or docs.
+10. **Env vars are declared by name** in `.env.example`. Values never enter git or docs. A new
+    variable lands in four places: `.env.example`, Vercel, Cloud Run, and the table in
+    `docs/DEPLOYMENT.md`.
 11. **Backend tests with backend changes, frontend tests with frontend changes, in the same
     change.** Not "after".
 
@@ -102,6 +107,24 @@ This is the same boundary the MCP permission rules encode — see `.claude/PERMI
 permission file catches the obvious cases mechanically; this rule covers the rest.
 
 Inside all three boundaries, implement freely without asking.
+
+## Documents
+
+`AGENTS.md` is the rules. These are the decisions those rules refer to — read the relevant one
+before inventing an answer it already contains.
+
+| Document | Read it when |
+|---|---|
+| `docs/PRODUCT.md` | Deciding scope: who the user is, the primary transaction, what is out |
+| `docs/ARCHITECTURE.md` | Why the repo is shaped this way, and the error-envelope contract |
+| `docs/SECURITY.md` | Trust boundaries, input limits, rate limits, the existence-leak policy |
+| `docs/PERSISTENCE.md` | Which store this repo uses and what that costs you |
+| `docs/DEPLOYMENT.md` | Env var **names**, origins, CORS policy, GCS IAM, smoke test |
+| `docs/OPERATIONS.md` | Migrations, destructive-change log, rollback, backups, incidents |
+| `docs/DECISIONS.md` | Append-only ADR log — every stop-condition outcome lands here |
+
+If you find yourself choosing a value these documents already fix — an upload cap, a page size,
+a 403-vs-404 policy — you are inventing a second source of truth. Read, then follow.
 
 ## Commands
 
