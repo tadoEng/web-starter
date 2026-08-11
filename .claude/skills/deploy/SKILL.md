@@ -13,6 +13,10 @@ explicit — a deploy that skipped the ladder is a deploy nobody can vouch for.
 
 ## Preflight
 
+0. **Is setup done?** If this product has never deployed, `docs/SETUP.md` lists the accounts,
+   Claude plugins and IAM grants only a human can create. Check it before starting — most
+   first-deploy failures are a missing grant, not a bad build, and you cannot fix those from
+   here. Say plainly which step is outstanding rather than attempting the deploy.
 1. `./scripts/verify.sh` — must be green. Report the real output. If a step was skipped, say so.
 2. Confirm the target: **preview** or **production**. If unstated, ask. Never assume production.
 3. New env vars? They must exist in four places before deploying: `.env.example`, Vercel (per

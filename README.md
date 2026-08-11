@@ -153,7 +153,11 @@ two writes to both land or neither, Sheets cannot provide it — see `docs/PERSI
 
 ## Before deploying
 
-Read `docs/PRODUCT.md`, `docs/SECURITY.md`, `docs/DEPLOYMENT.md`.
+**`docs/SETUP.md`** — the one-time list of things only a person can do: install the Vercel /
+Neon / Firebase / GitHub plugins, create the accounts, sign in to the CLIs, grant the IAM roles.
+Claude inherits that access and handles deployment from there.
+
+Then read `docs/PRODUCT.md`, `docs/SECURITY.md` and `docs/DEPLOYMENT.md`.
 Never put production secrets on a development machine.
 
 ## Where to look next
