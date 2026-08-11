@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# scripts/generate-api-client
+#
+# Pydantic is the contract authority. Everything this script writes is generated — never edit
+# anything under generated/ by hand.
+#
+# Honours GENERATED_OUT so verify.sh can regenerate into a temp dir and diff for drift.
+#
+#   ./scripts/generate-api-client                    # writes generated/api-client
+#   GENERATED_OUT=/tmp/x ./scripts/generate-api-client
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+BIN="frontend/node_modules/.bin/openapi-ts"
+
+# Deliberately the LOCAL binary, not `npx -y`. Hey API needs `typescript` as a peer at module
+# load; npx resolves the package into an isolated cache without the project's typescript and
+# dies with "Cannot read properties of undefined (reading 'AnyKeyword')". Installing it as a
+# devDependency also puts the version in the lockfile, which is where a pin belongs.
+if [ ! -x "$BIN" ]; then
+  echo "error: $BIN not found." >&2
+  echo "  cd frontend && npm install --save-exact --save-dev @hey-api/openapi-ts" >&2
+  echo "  (exact, no caret — it is pre-1.0 and breaks in minor releases)" >&2
+  exit 1
+fi
+
+# Lives INSIDE frontend/src on purpose. TypeScript resolves node_modules by walking up from
+# the importing file, so a repo-root generated/ cannot see frontend/node_modules and every
+# generated import of react-query/zod fails to typecheck. It is still committed and still
+# reviewed as a diff — it is simply frontend code, so it lives with the frontend.
+GENERATED_OUT="${GENERATED_OUT:-frontend/src/generated/api-client}"
+
+# Resolve to an ABSOLUTE path before handing it to the config. openapi-ts resolves
+# output.path relative to the config file (frontend/), so a relative value here would
+# silently write the client to frontend/generated/ instead of the repo root — and the drift
+# check would then compare two empty directories and pass while proving nothing.
+mkdir -p "$GENERATED_OUT"
+GENERATED_OUT="$(cd "$GENERATED_OUT" && pwd)"
+export GENERATED_OUT
+
+SPEC="$(mktemp -t openapi.XXXXXX)"
+trap 'rm -f "$SPEC"' EXIT
+
+# Export the schema by importing the app rather than starting a server: this has to run in CI
+# and in verify.sh, where nothing is listening on :8000.
+( cd backend && python -c "
+import json, sys
+from app.main import app
+json.dump(app.openapi(), sys.stdout, sort_keys=True)
+" ) > "$SPEC"
+
+export OPENAPI_SPEC="$SPEC"
+
+# Plugins are declared in frontend/openapi-ts.config.ts so this stays a thin wrapper.
+( cd frontend && ./node_modules/.bin/openapi-ts )
+
+echo "Generated client → $GENERATED_OUT"
+
+# DRIFT DETERMINISM: verify.sh assumes this output is byte-identical for an unchanged schema.
+# Two things pin that: sort_keys=True above fixes the spec ordering, and the config sets
+# postProcess: [] so no external formatter (whose version would vary per machine) touches the
+# output. If you reintroduce Prettier, pin it too or the drift gate will fail spuriously.

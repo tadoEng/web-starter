@@ -1,0 +1,127 @@
+# AGENTS.md — [PRODUCT NAME]
+
+Contract for any coding agent working in this repository. Read this before implementing.
+`docs/ARCHITECTURE.md` explains *why*; this file is *what you must do*.
+
+## What this product is
+
+[One paragraph: who the user is, the primary transaction, what success looks like.
+Full version: `docs/PRODUCT.md`.]
+
+**Out of scope right now:** [list — this is as important as the scope]
+
+## Architecture
+
+```
+Vercel (static SPA)  ──HTTPS/JSON, generated client──▶  Cloud Run (FastAPI)
+  React + Vite + TS                                       Python 3.13
+  Tailwind + shadcn/ui                                    Pydantic
+  React Router                                            SQLAlchemy 2 + Alembic
+  TanStack Query                                                │
+  React Hook Form + Zod                              ┌──────────┴──────────┐
+                                                     ▼                     ▼
+                                             Neon PostgreSQL       Google Cloud Storage
+
+                                    Auth: Firebase (identity) → verified by FastAPI
+```
+
+## Where code belongs
+
+| Concern | Home |
+|---|---|
+| UI, routing, client state, forms | `frontend/` |
+| Server state / caching | `frontend/src/api/` via TanStack Query |
+| Request/response shapes | `backend/app/schemas/` (Pydantic) → generated TS |
+| Business logic | `backend/app/services/` |
+| Authorization | `backend/` — every protected route |
+| Database access | `backend/` only |
+| Files | `backend/` issues signed URLs; bytes go browser ↔ GCS |
+| Secrets | `backend/` env only |
+
+## Rules
+
+1. **The API contract is generated, never hand-written.** Pydantic → OpenAPI →
+   `frontend/src/generated/api-client/`. No hand-written TypeScript DTOs, no raw `fetch()` for our own API,
+   no Vercel API routes, no business logic in React.
+2. **Authentication ≠ authorization.** Firebase says who; FastAPI decides what they may do.
+   Every protected mutation ships with authorization tests for: no token (401), wrong role
+   (403), wrong owner (403/404), correct (2xx).
+3. **Schema changes go through Alembic.** Never alter a database by hand. Destructive
+   migrations need a rollback note in `docs/OPERATIONS.md`.
+4. **Errors follow the contract** in `docs/ARCHITECTURE.md`: machine-readable code + safe user
+   message. Never leak an exception string to a user.
+5. **Bound hostile input**: request size, upload size and type, pagination caps, CORS
+   allowlist, bounded queries, no secrets in logs.
+6. **Every async surface owns five states**: loading, empty, error, success, disabled.
+   Keyboard navigable, labelled, visible focus, 4.5:1 contrast.
+7. **Responsive is a requirement, not a finish.** Every screen must work at **375px** and at
+   desktop width. The page body never scrolls horizontally — wide content (tables, charts, code)
+   scrolls inside its own container. Decide desktop → tablet → mobile per surface, especially
+   for navigation, tables, forms, toolbars, dialogs and charts; a six-column table becomes
+   compact record rows on mobile rather than a crushed table. `frontend/e2e/smoke.spec.ts`
+   enforces the 375px no-overflow rule mechanically — do not weaken that test to make a layout
+   pass. Visual work ships with **both** a desktop and a mobile screenshot.
+8. **Preview never points at production** data, bucket, or auth project.
+9. **`./scripts/verify.sh` must be green** before a PR, including the API-client drift check.
+10. **Env vars are declared by name** in `.env.example`. Values never enter git or docs.
+11. **Backend tests with backend changes, frontend tests with frontend changes, in the same
+    change.** Not "after".
+
+## Stop conditions
+
+Three kinds. In all three: stop, explain, propose the smallest sufficient option, wait.
+
+**1. Architectural boundary.** Adding Redis, a queue, a second backend or database, GraphQL,
+Next.js server functions, Terraform, Kubernetes, SSR, another auth provider, or moving logic
+into the frontend. Record the outcome in `docs/DECISIONS.md`.
+
+**2. Destructive data operation.** You may freely *write* the code. You may not *execute*
+anything that deletes or irreversibly transforms user data without explicit human approval:
+
+> `DROP COLUMN` · `DROP TABLE` · bulk delete · a production migration that rewrites data ·
+> storage-object purge · auth-user deletion · truncating or resetting any non-local database
+
+Reversible, additive work — add a column, create a table, ordinary forward migration — proceeds
+without asking.
+
+**3. Real external side effect.** Implement freely; do not *execute* against the real world
+without approval:
+
+> sending real email or notifications · charging a payment · creating or deleting cloud
+> resources · publishing publicly · modifying production data
+
+This is the same boundary the MCP permission rules encode — see `.claude/PERMISSIONS.md`. The
+permission file catches the obvious cases mechanically; this rule covers the rest.
+
+Inside all three boundaries, implement freely without asking.
+
+## Commands
+
+```bash
+just verify        # the full ladder — must be green before a PR
+just guard         # architecture guardrails only (milliseconds)
+just gen           # regenerate the typed client after any schema change
+just seed          # deterministic demo rows; run before visual review
+just dev-api       # uvicorn --reload        just dev-web    # Vite
+just browser       # playwright, incl. the 375px overflow gate
+just migrate NAME  # alembic revision --autogenerate, then READ it
+just install       # uv sync + npm ci + playwright browsers
+```
+
+Tooling is Rust where it pays — uv, ruff, ty, oxlint, just. `just` works identically on
+macOS, Linux and Windows; `scripts/verify.sh` is the implementation behind it.
+
+## Skills
+
+`.claude/skills/` — use these rather than improvising a workflow.
+
+| Skill | For |
+|---|---|
+| `product-shaping` | Vague request → bounded brief. Spec only, no code. |
+| `feature` | Orchestrates a whole capability across backend, contract and UI. |
+| `api-endpoint` | One endpoint, with its authorization tests and regenerated client. |
+| `db-migration` | Schema change via Alembic. |
+| `frontend-page` | One screen wired to the generated client. |
+| `frontend-craft` | Visual quality — build / refactor / audit. Render before judging. |
+| `review` | Pre-PR verification and boundary checks. |
+| `deploy` | Preflight → migrations → deploy → smoke test → rollback. |

@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# scripts/seed-demo-data
+#
+# Deterministic demo data. An empty database renders an empty UI, and an empty UI proves
+# nothing about how a design handles real content — long titles, null optionals, status
+# variety, enough rows to paginate.
+#
+# SAFETY DESIGN — read before changing:
+# An earlier version guarded on ENVIRONMENT != production. That checks a *label*, not the
+# *resource*. `ENVIRONMENT` unset defaults to local while DATABASE_URL still points at
+# production, and the seeder happily writes there. Same lesson as .claude/PERMISSIONS.md:
+# don't add a cleverer string check — make the dangerous resource unavailable.
+#
+# So this requires DEMO_DATABASE_URL and passes it explicitly. It never falls back to
+# DATABASE_URL. Production runtimes do not define DEMO_DATABASE_URL, so the seeder fails
+# closed there instead of relying on anyone declaring the environment correctly.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if [ -z "${DEMO_DATABASE_URL:-}" ]; then
+  cat >&2 <<'EOF'
+refusing to seed: DEMO_DATABASE_URL is not set.
+
+This is deliberate. The seeder writes only to a database you name explicitly for demo data —
+a Neon dev branch or your local Postgres. It will not fall back to DATABASE_URL, because that
+is how demo rows end up in production.
+
+  export DEMO_DATABASE_URL=postgresql://…   # a dev branch, never production
+EOF
+  exit 1
+fi
+
+case "${DEMO_DATABASE_URL}" in
+  *"${PRODUCTION_DB_HOST:-__never_matches__}"*)
+    echo "refusing to seed: DEMO_DATABASE_URL points at the production host" >&2
+    exit 1
+    ;;
+esac
+
+( cd backend && python -m app.seed --database-url "$DEMO_DATABASE_URL" )
+
+cat <<'EOF'
+Seeded. The dataset deliberately includes the cases that break layouts:
+
+  · a normal record
+  · a very long title (truncation, wrapping, column behaviour)
+  · empty optional fields (null rendering)
+  · one record per status value (badge/state variety)
+  · records owned by another user (permission-dependent UI)
+  · enough rows to paginate
+
+If you add a field, add a row that leaves it empty and a row that overflows it.
+EOF

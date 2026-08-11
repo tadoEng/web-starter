@@ -1,0 +1,92 @@
+[project]
+name = "backend"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.115",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "uvicorn[standard]>=0.32",
+    "sqlalchemy>=2.0",
+    "alembic>=1.14",
+    "psycopg[binary]>=3.2",
+    "firebase-admin>=6.6",
+    "google-cloud-storage>=2.18",
+]
+
+# Managed with uv (Rust): `uv sync` installs from uv.lock, 10-100x faster than pip and
+# reproducible. Commit uv.lock. pip still works if someone needs it — nothing here is
+# uv-specific except the lockfile.
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-cov>=6.0",
+    "httpx>=0.28",
+    "ruff>=0.8",        # Rust: lint AND format (replaces flake8 + isort + black)
+    "ty>=0.0.1a1",      # Rust: type check (replaces mypy) — see [tool.ty] note below
+]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+# ─── ruff — lint + format. verify.sh rung 1. ──────────────────────────────────
+# `ruff format` replaces black; do not add black, they will fight.
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # import sorting (replaces isort)
+    "B",        # bugbear
+    "UP",       # pyupgrade
+    "S",        # bandit — security
+    "ASYNC",    # async correctness
+]
+ignore = [
+    "E501",  # line length is the formatter's job
+    "B008",  # FastAPI's Depends() in defaults is the documented idiom
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101"]                                  # tests assert; that is their job
+"migrations/*" = ["E", "W", "F", "I", "UP"]           # generated; don't fight the generator
+
+# ─── ty — type checking. verify.sh rung 3. ───────────────────────────────────
+# ty is Astral's Rust type checker: 10-100x faster than mypy, and Astral uses it on their own
+# projects. It is BETA with 1.0 targeted for 2026, so if you hit a false positive that blocks
+# real work, falling back is one line:
+#     dev = [..., "mypy>=1.13"]        and     `uv run mypy app`  in scripts/verify.sh
+# A [tool.mypy] block is kept below, commented, so the fallback needs no research.
+[tool.ty.rules]
+possibly-unresolved-reference = "error"
+invalid-argument-type = "error"
+invalid-return-type = "error"
+
+[tool.ty.src]
+include = ["app"]
+exclude = ["migrations"]
+
+# ─── mypy fallback — uncomment if ty's beta status bites ─────────────────────
+# [tool.mypy]
+# python_version = "3.13"
+# strict = true
+# plugins = ["pydantic.mypy"]
+# ignore_missing_imports = true
+#
+# [[tool.mypy.overrides]]
+# module = "migrations.*"
+# ignore_errors = true
+
+# ─── pytest ───────────────────────────────────────────────────────────────────
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q --strict-markers"
+filterwarnings = ["error::DeprecationWarning:app.*"]

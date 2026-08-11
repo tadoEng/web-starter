@@ -1,0 +1,116 @@
+name: verify
+
+# Makes the ladder mandatory rather than remembered. If this is not required on the branch
+# protection rule, it is decoration — go and turn that on.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.12.3"
+          enable-cache: true
+
+      - name: Install backend
+        working-directory: backend
+        run: uv sync --frozen
+
+      - name: Install frontend
+        working-directory: frontend
+        # `npm ci` not `install` — it honours the lockfile exactly, which is the point of
+        # pinning @hey-api/openapi-ts in the first place.
+        run: npm ci
+
+      # verify.sh's last rung runs Playwright. Without this the rung skips, and a green
+      # "verify" would mean the responsive and CORS gates never ran.
+      - name: Install browsers
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Verification ladder
+        run: ./scripts/verify.sh
+        env:
+          ENVIRONMENT: ci
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+          retention-days: 7
+
+  # Separate job so a browser failure is distinguishable at a glance from a lint failure.
+  #
+  # It needs BOTH toolchains: playwright.config.ts starts two servers — Vite on :5173 and
+  # `python -m uvicorn` on :8000 — because the CORS check must be a real cross-origin request.
+  # A Node-only job here would fail to start the API and the CORS gate would never run.
+  browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.12.3"
+          enable-cache: true
+
+      - name: Install backend (needed for the API origin)
+        working-directory: backend
+        run: uv sync --frozen
+
+      - name: Install frontend
+        working-directory: frontend
+        run: npm ci
+
+      - name: Install browsers
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Smoke (desktop + 375px mobile, real cross-origin)
+        working-directory: frontend
+        run: npx playwright test
+        env:
+          ENVIRONMENT: ci
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-smoke
+          path: frontend/playwright-report/
+          retention-days: 7

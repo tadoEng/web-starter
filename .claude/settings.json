@@ -1,0 +1,65 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run:*)",
+      "Bash(npx vitest:*)",
+      "Bash(npx tsc:*)",
+      "Bash(pytest:*)",
+      "Bash(ruff:*)",
+      "Bash(mypy:*)",
+      "Bash(alembic revision:*)",
+      "Bash(alembic upgrade:*)",
+      "Bash(alembic current:*)",
+      "Bash(alembic history:*)",
+      "Bash(./scripts/verify.sh)",
+      "Bash(./scripts/generate-api-client)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(gcloud run services list:*)",
+      "Bash(gcloud run services describe:*)",
+      "Bash(gcloud run revisions list:*)",
+      "mcp__cloud-run__list-services",
+      "mcp__cloud-run__get-service",
+      "mcp__cloud-run__get-service-log"
+    ],
+
+    "ask": [
+      "Bash(gcloud run deploy:*)",
+      "Bash(gcloud run services update-traffic:*)",
+      "Bash(vercel deploy:*)",
+      "Bash(vercel --prod:*)",
+      "Bash(git push:*)",
+      "Bash(docker push:*)",
+      "mcp__cloud-run__deploy-local-folder",
+      "mcp__cloud-run__deploy-file-contents"
+    ],
+
+    "deny": [
+      "mcp__cloud-run__create-project",
+
+      "Bash(gcloud run services delete:*)",
+      "Bash(gcloud projects delete:*)",
+      "Bash(gcloud projects create:*)",
+      "Bash(alembic downgrade:*)",
+
+      "Bash(git push * --force*)",
+      "Bash(git push *-f *)",
+      "Bash(git push --force*)",
+      "Bash(git push -f *)",
+      "Bash(git reset --hard:*)",
+
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Read(./.env.preview)",
+      "Read(./.env.production)",
+      "Read(./.env.*.local)",
+      "Read(**/service-account*.json)",
+      "Read(**/*credentials*.json)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)"
+    ]
+  },
+
+  "enableAllProjectMcpServers": false
+}

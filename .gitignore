@@ -1,0 +1,53 @@
+# Copy to `.gitignore` at the repo root. Shipped dot-less so it survives packaging.
+#
+# "Secrets never in git" is a non-negotiable in AGENTS.md — this file is the mechanism that
+# owns that property. Without it the rule is only an instruction.
+
+# ─── Secrets and credentials ──────────────────────────────────────────────────
+.env
+.env.*
+!.env.example          # the template MUST stay tracked
+*.pem
+*.key
+service-account*.json
+*credentials*.json
+gha-creds-*.json
+
+# ─── Python ───────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+.coverage.*
+
+# ─── Node / frontend ──────────────────────────────────────────────────────────
+node_modules/
+frontend/dist/
+frontend/.vite/
+*.tsbuildinfo
+coverage/
+playwright-report/
+test-results/
+
+# ─── Local tooling state ──────────────────────────────────────────────────────
+.vercel
+.DS_Store
+*.local
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# ─── Claude Code ──────────────────────────────────────────────────────────────
+# .claude/settings.json and .claude/skills/ ARE tracked — they're the team's workflow.
+# Only per-user overrides are ignored.
+.claude/settings.local.json
+
+# ─── NOT ignored, deliberately ────────────────────────────────────────────────
+# frontend/src/generated/ — the generated API client is COMMITTED. A diff there is a visible
+# API change in review, and scripts/verify.sh gates on it drifting from the backend schema.
+# Never hand-edit it; never ignore it.

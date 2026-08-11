@@ -1,0 +1,28 @@
+# Copy to `.gitattributes` at the repo root. Shipped dot-less so it survives packaging.
+#
+# WHY THIS MATTERS: the drift gate in scripts/verify.sh compares the checked-in generated
+# client against a fresh generation, byte for byte. If git converts line endings on checkout
+# (the Windows default, core.autocrlf=true), the working copy is CRLF while a fresh generation
+# is LF — so the gate fails on every run, for a reason that has nothing to do with the API.
+# Pinning LF makes the comparison meaningful on every machine.
+
+* text=auto eol=lf
+
+# Generated output: always LF, and mark it so review tools collapse it by default. It is
+# committed on purpose — a diff here is a visible API change — but it is never hand-edited.
+frontend/src/generated/** linguist-generated=true eol=lf
+
+# Binary files git must not touch
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+*.pdf binary
+
+# Shell scripts must stay LF or they will not execute
+*.sh text eol=lf
+scripts/* text eol=lf
