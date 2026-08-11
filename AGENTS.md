@@ -184,6 +184,7 @@ before inventing an answer it already contains.
 | `docs/ARCHITECTURE.md` | Why the repo is shaped this way, and the error-envelope contract |
 | `docs/SECURITY.md` | Trust boundaries, input limits, rate limits, the existence-leak policy |
 | `docs/PERSISTENCE.md` | Which store this repo uses and what that costs you |
+| `docs/SETUP.md` | One-time accounts, plugins and grants — what a human must do first |
 | `docs/DEPLOYMENT.md` | Env var **names**, origins, CORS policy, GCS IAM, smoke test |
 | `docs/OPERATIONS.md` | Migrations, destructive-change log, rollback, backups, incidents |
 | `docs/DECISIONS.md` | Append-only ADR log — every stop-condition outcome lands here |
