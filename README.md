@@ -18,13 +18,53 @@ That is genuinely all you need to know to start. Everything below is reference.
 
 ---
 
+## Prerequisites
+
+`just install` wires the project together; it does not install the toolchain itself. On a clean
+machine, get these first — otherwise the documented first command fails before the starter can
+help you:
+
+| Need | macOS | Check |
+|---|---|---|
+| Node 22+ | `brew install node` | `node -v` |
+| uv | `curl -LsSf https://astral.sh/uv/install.sh \| sh` | `uv --version` |
+| just | `brew install just` | `just --version` |
+| Docker | [Docker Desktop](https://docs.docker.com/desktop/) | `docker --version` |
+
+Docker is only needed for the backend-image rung of `just verify`; everything else runs without
+it, and CI builds the image regardless.
+
 ## Start here
 
 1. Click **Use this template** → create a **private** repository
 2. Clone it
-3. `just install` *(installs uv, npm and Playwright deps)*
+3. `just install` — uv sync, npm ci, Playwright browsers
 4. `just verify` — should be green
 5. Open it in Claude Code and say the paragraph above
+
+### One post-template step: make CI count
+
+Template creation copies files and branches — **not repository settings.** Your new repo gets
+the workflows but no enforcement. After the first CI run completes, protect `main` and require
+`verify`, `browser-smoke` and `sheets-profile`:
+
+```bash
+gh api -X PUT repos/OWNER/REPO/branches/main/protection --input - <<'JSON'
+{
+  "required_status_checks": {
+    "strict": true,
+    "contexts": ["verify", "browser-smoke", "sheets-profile"]
+  },
+  "enforce_admins": true,
+  "required_pull_request_reviews": null,
+  "restrictions": null
+}
+JSON
+```
+
+Branch protection on a **private** repo needs GitHub Pro/Team; it is free on public repos. If
+your plan doesn't include it, CI still runs and still gives you evidence — but merge
+enforcement is procedural, so say so in the repo rather than assuming the gate exists.
 
 > **The included `Project` feature is a reference vertical slice, not product boilerplate.**
 > It exists so CI proves the whole pipe works — FastAPI → OpenAPI → generated client → React →
@@ -125,6 +165,10 @@ AGENTS.md          the rules of this repository
 .claude/skills/    repeatable procedures
 docs/              why the repo is shaped this way
 ```
+
+## License
+
+MIT — see `LICENSE`.
 
 ## Philosophy
 
