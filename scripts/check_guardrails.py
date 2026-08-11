@@ -46,7 +46,14 @@ class Check:
 def tracked_files() -> list[str]:
     try:
         out = subprocess.run(
-            ["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True
+            # --others --exclude-standard adds untracked-but-not-ignored files. Without
+            # them a newly written violation is invisible until it is staged, which is the
+            # exact moment the check is meant to fire.
+            ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
         ).stdout
     except (subprocess.CalledProcessError, FileNotFoundError):
         # Not a git repo yet (first scaffold) — fall back to walking the tree.
@@ -97,8 +104,31 @@ def main() -> int:
 
         in_frontend_src = rel.startswith("frontend/src/")
         is_ts = rel.endswith(TS)
+        in_block = False
 
-        for i, line in enumerate(text.splitlines(), 1):
+        for i, raw in enumerate(text.splitlines(), 1):
+            # Strip comments before matching, preserving line numbers. A `fetch()` inside a
+            # docblock is documentation; flagging it is a false positive, and false positives
+            # are how a check gets switched off.
+            line = raw
+            if is_ts or rel.endswith(".py"):
+                if in_block:
+                    end = line.find("*/")
+                    if end == -1:
+                        continue
+                    line, in_block = line[end + 2 :], False
+                start = line.find("/*")
+                if start != -1:
+                    end = line.find("*/", start + 2)
+                    if end == -1:
+                        line, in_block = line[:start], True
+                    else:
+                        line = line[:start] + line[end + 2 :]
+                stripped = line.lstrip()
+                if stripped.startswith(("//", "#", "*")):
+                    continue
+                if "//" in line:
+                    line = line[: line.index("//")]
             if in_frontend_src and is_ts:
                 if re_fetch.search(line):
                     raw_fetch.add(rel, i, line)

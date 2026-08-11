@@ -6,7 +6,10 @@
 # ─── Secrets and credentials ──────────────────────────────────────────────────
 .env
 .env.*
-!.env.example          # the template MUST stay tracked
+# NOTE: .gitignore has NO trailing comments — `#` only starts a comment at the START of a
+# line. `!.env.example  # keep me` is a literal pattern that matches nothing, which silently
+# leaves .env.example untracked forever. Keep negations on their own bare line.
+!.env.example
 *.pem
 *.key
 service-account*.json
