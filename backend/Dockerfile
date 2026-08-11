@@ -1,6 +1,12 @@
-# Cloud Run container, built with uv (Rust) — typically a several-fold faster image build
-# than pip, and it installs from uv.lock so the image matches what you tested.
-FROM ghcr.io/astral-sh/uv:0.12.3-python3.13-bookworm-slim AS builder
+# Cloud Run container, built with uv (Rust) — a several-fold faster image build than pip, and
+# it installs from uv.lock so the image matches what you tested.
+FROM python:3.13-slim-bookworm AS builder
+
+# The documented way to get uv into your own base image. Pinned exactly: an unpinned `:latest`
+# makes the build non-reproducible, and pinning by digest is stronger still if you need it.
+# (Derived tags like `uv:0.12.3-python3.13-bookworm-slim` are NOT all published — an earlier
+# version of this file guessed one and CI failed with "failed to resolve source metadata".)
+COPY --from=ghcr.io/astral-sh/uv:0.12.3 /uv /uvx /bin/
 
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
